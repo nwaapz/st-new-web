@@ -25,4 +25,4 @@ f:I[4581,[],""]
 16:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
 19:I[6869,[],"IconMark"]
 13:null
-18:[["$","title","0",{"children":"درباره ما | StarTech"}],["$","meta","1",{"name":"description","content":"استارتک طراح و تولیدکننده تسمه‌های درایو صنعتی و خودرویی است. داستان برند، آمار اعتماد و آرشیو نمایشگاه‌ها."}],["$","link","2",{"rel":"icon","href":"/test2/favicon.ico?603d046c9a6fdfbb","type":"image/x-icon","sizes":"16x16"}],["$","$L19","3",{}]]
+18:[["$","title","0",{"children":"درباره ما | StarTech"}],["$","meta","1",{"name":"description","content":"استارتک فعال در بازرگانی داخلی و عرضه تسمه‌های درایو صنعتی و خودرویی در بازار ایران است. با ما بیشتر آشنا شوید."}],["$","link","2",{"rel":"icon","href":"/test2/favicon.ico?603d046c9a6fdfbb","type":"image/x-icon","sizes":"16x16"}],["$","$L19","3",{}]]
