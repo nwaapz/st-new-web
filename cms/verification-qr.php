@@ -23,6 +23,9 @@ try {
     }
     $code = (string) $record['code'];
     $matrix = verification_qr_matrix($code);
+    $categoryStmt = cms_pdo()->prepare('SELECT c.name FROM product_verification_code_categories vcc JOIN categories c ON c.id = vcc.category_id WHERE vcc.verification_code_id = ? ORDER BY c.name');
+    $categoryStmt->execute([$id]);
+    $matrix['category'] = implode('، ', array_map('strval', $categoryStmt->fetchAll(PDO::FETCH_COLUMN)));
     $data = $format === 'png' ? verification_qr_png($matrix) : verification_qr_svg($matrix);
     $filename = 'startech-qr-' . preg_replace('/[^A-Za-z0-9_-]/', '_', $code) . '.' . $format;
     header('Content-Type: ' . ($format === 'png' ? 'image/png' : 'image/svg+xml; charset=utf-8'));

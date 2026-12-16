@@ -28,7 +28,7 @@ function verification_qr_label_font_size(string $label, int $width): int
 
 function verification_qr_font_path(): ?string
 {
-    $tekoPath = __DIR__ . '/Orbitron.ttf';
+    $tekoPath = __DIR__ . '/Digits-Bold.ttf';
     if (is_file($tekoPath)) {
         return $tekoPath;
     }
@@ -46,14 +46,55 @@ function verification_qr_font_path(): ?string
 }
 
 function verification_qr_brand_font_path(): ?string
+
 {
     $path = __DIR__ . '/ChangaOne-Regular.ttf';
     return is_file($path) ? $path : verification_qr_font_path();
 }
 
+function verification_qr_persian_font_path(): ?string
 {
-    $path = __DIR__ . '/ChangaOne-Regular.ttf';
-    return is_file($path) ? $path : verification_qr_font_path();
+    $vazirmatnPath = __DIR__ . '/Vazirmatn.ttf';
+    if (is_file($vazirmatnPath)) return $vazirmatnPath;
+    foreach ([
+        'C:/Windows/Fonts/arial.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        '/usr/share/fonts/truetype/freefont/FreeSans.ttf',
+    ] as $path) {
+        if (is_file($path)) return $path;
+    }
+    return null;
+}
+
+function verification_qr_shape_persian(string $text): string
+{
+    $forms = [
+        'ا'=>['FE8D','FE8E'],'آ'=>['FE81','FE82'],'ب'=>['FE8F','FE90','FE91','FE92'],'پ'=>['FB56','FB57','FB58','FB59'],
+        'ت'=>['FE95','FE96','FE97','FE98'],'ث'=>['FE99','FE9A','FE9B','FE9C'],'ج'=>['FE9D','FE9E','FE9F','FEA0'],
+        'چ'=>['FB7A','FB7B','FB7C','FB7D'],'ح'=>['FEA1','FEA2','FEA3','FEA4'],'خ'=>['FEA5','FEA6','FEA7','FEA8'],
+        'د'=>['FEA9','FEAA'],'ذ'=>['FEAB','FEAC'],'ر'=>['FEAD','FEAE'],'ز'=>['FEAF','FEB0'],'ژ'=>['FB8A','FB8B'],
+        'س'=>['FEB1','FEB2','FEB3','FEB4'],'ش'=>['FEB5','FEB6','FEB7','FEB8'],'ص'=>['FEB9','FEBA','FEBB','FEBC'],
+        'ض'=>['FEBD','FEBE','FEBF','FEC0'],'ط'=>['FEC1','FEC2','FEC3','FEC4'],'ظ'=>['FEC5','FEC6','FEC7','FEC8'],
+        'ع'=>['FEC9','FECA','FECB','FECC'],'غ'=>['FECD','FECE','FECF','FED0'],'ف'=>['FED1','FED2','FED3','FED4'],
+        'ق'=>['FED5','FED6','FED7','FED8'],'ک'=>['FB8E','FB8F','FB90','FB91'],'گ'=>['FB92','FB93','FB94','FB95'],
+        'ل'=>['FEDD','FEDE','FEDF','FEE0'],'م'=>['FEE1','FEE2','FEE3','FEE4'],'ن'=>['FEE5','FEE6','FEE7','FEE8'],
+        'ه'=>['FEE9','FEEA','FEEB','FEEC'],'و'=>['FEED','FEEE'],'ی'=>['FEF1','FEF2','FEF3','FEF4'],
+        'ة'=>['FE93','FE94'],'ئ'=>['FE89','FE8A','FE8B','FE8C'],
+    ];
+    $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $joinsPrev = static fn(string $c): bool => isset($forms[$c]) && count($forms[$c]) > 2;
+    $shaped = [];
+    foreach ($chars as $i => $char) {
+        if (!isset($forms[$char])) { $shaped[] = $char; continue; }
+        $prev = $chars[$i - 1] ?? '';
+        $next = $chars[$i + 1] ?? '';
+        $connectPrev = $joinsPrev($prev) && isset($forms[$char]) && count($forms[$char]) > 1;
+        $connectNext = isset($forms[$next]) && count($forms[$char]) > 2;
+        $index = $connectPrev ? ($connectNext ? 3 : 1) : ($connectNext ? 2 : 0);
+        $hex = $forms[$char][min($index, count($forms[$char]) - 1)];
+        $shaped[] = html_entity_decode('&#x' . $hex . ';', ENT_QUOTES, 'UTF-8');
+    }
+    return implode('', array_reverse($shaped));
 }
 
 function verification_qr_svg(array $matrix): string
@@ -63,18 +104,23 @@ function verification_qr_svg(array $matrix): string
     $brandWidth = 36;
     $qrSize = ((int) $matrix['num_rows'] + ($quiet * 2)) * $module;
     $patternWidth = (int) $matrix['num_cols'] * $module;
+    $labelTargetWidth = (int) round($patternWidth * 1.1);
     $label = (string) $matrix['label'];
-    $fontSize = verification_qr_label_font_size($label, $patternWidth);
+    $fontSize = verification_qr_label_font_size($label, $labelTargetWidth);
     $topPadding = 30;
     $labelHeight = $fontSize + 13 + $topPadding;
     $gap = 5;
     $width = $brandWidth + $qrSize + $brandWidth;
-    $height = $labelHeight + $gap + $qrSize - ($quiet * $module) + 30;
+    $height = $labelHeight + $gap + $qrSize - ($quiet * $module) + 65;
     $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' . $width . '" height="' . $height . '" viewBox="0 0 ' . $width . ' ' . $height . '" shape-rendering="crispEdges">';
     $svg .= '<rect width="100%" height="100%" fill="white"/>';
-    $svg .= '<text x="' . ($brandWidth + $quiet * $module) . '" y="' . ($fontSize + $topPadding - 5) . '" text-anchor="start" textLength="' . $patternWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Orbitron,Arial,sans-serif" font-size="' . $fontSize . '" font-weight="600">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
+    $svg .= '<text x="' . ($brandWidth + $quiet * $module - (int) round($patternWidth * 0.05)) . '" y="' . ($fontSize + $topPadding - 5) . '" text-anchor="start" textLength="' . $labelTargetWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Rajdhani,Arial,sans-serif" font-size="' . $fontSize . '" font-weight="700">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
     $brandCenterY = $labelHeight + $gap + ($patternWidth / 2);
-    $svg .= '<text transform="translate(' . (($brandWidth / 2) + 20) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="\'Changa One\',Arial,sans-serif" font-size="24" font-weight="bold" letter-spacing="2">STARTECH</text>';
+    $svg .= '<text transform="translate(' . (($brandWidth / 2) + 20) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="\'Changa One\',Arial,sans-serif" font-size="24" font-weight="normal" letter-spacing="2">STARTECH</text>';
+    $category = trim((string) ($matrix['category'] ?? ''));
+    if ($category !== '') {
+        $svg .= '<text x="' . ($brandWidth + ($qrSize / 2)) . '" y="' . ($height - 18) . '" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" fill="black" font-family="Vazirmatn,Tahoma,sans-serif" font-size="28">' . htmlspecialchars($category, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
+    }
     $svg .= '<g fill="black">';
     foreach ($matrix['bcode'] as $y => $row) {
         foreach ($row as $x => $dark) {
@@ -93,14 +139,15 @@ function verification_qr_png(array $matrix): string
     $brandWidth = 36;
     $qrSize = ((int) $matrix['num_rows'] + ($quiet * 2)) * $scale;
     $patternWidth = (int) $matrix['num_cols'] * $scale;
+    $labelTargetWidth = (int) round($patternWidth * 1.1);
     $label = (string) $matrix['label'];
     $fontPath = verification_qr_font_path();
-    $fontSize = verification_qr_label_font_size($label, $patternWidth);
+    $fontSize = verification_qr_label_font_size($label, $labelTargetWidth);
     if ($fontPath !== null && function_exists('imagettfbbox')) {
         // Fit the printed characters to the black QR pattern, excluding its quiet zone.
         for ($candidate = $fontSize; $candidate <= 96; $candidate++) {
             $candidateBounds = imagettfbbox($candidate, 0, $fontPath, $label);
-            if ($candidateBounds[2] - $candidateBounds[0] > $patternWidth) {
+            if ($candidateBounds[2] - $candidateBounds[0] > $labelTargetWidth) {
                 break;
             }
             $fontSize = $candidate;
@@ -109,7 +156,7 @@ function verification_qr_png(array $matrix): string
     $topPadding = 30;
     $labelHeight = $fontSize + 13 + $topPadding;
     $gap = 5;
-    $image = imagecreatetruecolor($brandWidth + $qrSize + $brandWidth, $labelHeight + $gap + $qrSize - ($quiet * $scale) + 30);
+    $image = imagecreatetruecolor($brandWidth + $qrSize + $brandWidth, $labelHeight + $gap + $qrSize - ($quiet * $scale) + 65);
     if ($image === false) {
         throw new RuntimeException('QR image creation failed.');
     }
@@ -120,15 +167,16 @@ function verification_qr_png(array $matrix): string
         $size = $fontSize;
         $bounds = imagettfbbox($size, 0, $fontPath, $label);
         $textWidth = max(1, $bounds[2] - $bounds[0]);
-        $targetWidth = $patternWidth;
+        $targetWidth = $labelTargetWidth;
         if ($textWidth > $targetWidth) {
             $size = max(8, (int) floor($size * $targetWidth / $textWidth));
             $bounds = imagettfbbox($size, 0, $fontPath, $label);
             $textWidth = max(1, $bounds[2] - $bounds[0]);
         }
-        $x = $brandWidth + ($quiet * $scale) + (int) (($patternWidth - $textWidth) / 2) - $bounds[0];
+        $x = $brandWidth + ($quiet * $scale) - (int) round($patternWidth * 0.05) + (int) (($labelTargetWidth - $textWidth) / 2) - $bounds[0];
         $baseline = $fontSize + $topPadding - 5;
         imagettftext($image, $size, 0, $x, $baseline, $black, $fontPath, $label);
+        imagettftext($image, $size, 0, $x + 1, $baseline, $black, $fontPath, $label);
     } else {
         $font = 5;
         $textWidth = imagefontwidth($font) * strlen($label);
@@ -136,6 +184,15 @@ function verification_qr_png(array $matrix): string
         imagestring($image, $font, $x, max(0, (int) (($labelHeight - imagefontheight($font)) / 2)), $label, $black);
     }
     $brandCenterY = $labelHeight + $gap + (int) ($patternWidth / 2);
+    $category = trim((string) ($matrix['category'] ?? ''));
+    $persianFont = verification_qr_persian_font_path();
+    if ($category !== '' && $persianFont !== null && function_exists('imagettftext')) {
+        $categorySize = 28;
+        $categoryBounds = imagettfbbox($categorySize, 0, $persianFont, verification_qr_shape_persian($category));
+        $categoryWidth = max(1, $categoryBounds[2] - $categoryBounds[0]);
+        $categoryX = $brandWidth + (int) (($qrSize - $categoryWidth) / 2) - $categoryBounds[0];
+        imagettftext($image, $categorySize, 0, $categoryX, imagesy($image) - 42, $black, $persianFont, verification_qr_shape_persian($category));
+    }
     $brandFontPath = verification_qr_brand_font_path();
     if ($brandFontPath !== null && function_exists('imagettftext')) {
         $brandBounds = imagettfbbox(24, 90, $brandFontPath, 'STARTECH');
