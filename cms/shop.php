@@ -194,7 +194,7 @@ cms_layout_start('فروشگاه', cms_current_username(), 'shop');
   </a>
   <a class="cms-panel cms-hub-card" href="product-verification.php">
     <h2>کدهای اصالت محصول</h2>
-    <p class="cms-muted" style="margin:0 0 .35rem">اتصال کد یکتا به محصول</p>
+    <p class="cms-muted" style="margin:0 0 .35rem">اتصال هر کد به چند دسته‌بندی محصول</p>
     <p style="font-size:1rem;margin:0;font-weight:700">مدیریت کدها</p>
   </a>
   <a class="cms-panel cms-hub-card" href="media-upload.php">

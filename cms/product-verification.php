@@ -12,22 +12,41 @@ $pdo->exec(
     "CREATE TABLE IF NOT EXISTS product_verification_codes (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
       code VARCHAR(32) NOT NULL,
-      product_id INT UNSIGNED NOT NULL,
-      category_text VARCHAR(191) NOT NULL DEFAULT '',
       is_active TINYINT(1) NOT NULL DEFAULT 1,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (id),
       UNIQUE KEY uq_product_verification_code (code),
-      KEY idx_product_verification_product (product_id),
-      KEY idx_product_verification_active (is_active),
-      CONSTRAINT fk_product_verification_product
-        FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
+      KEY idx_product_verification_active (is_active)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
 );
-$categoryTextColumn = $pdo->query("SHOW COLUMNS FROM product_verification_codes LIKE 'category_text'")->fetch();
-if (!$categoryTextColumn) {
-    $pdo->exec("ALTER TABLE product_verification_codes ADD COLUMN category_text VARCHAR(191) NOT NULL DEFAULT '' AFTER product_id");
+// Keep legacy product IDs for existing records, but remove their dependency.
+$legacyProductColumn = $pdo->query("SHOW COLUMNS FROM product_verification_codes LIKE 'product_id'")->fetch();
+if ($legacyProductColumn) {
+    $foreignKeys = $pdo->query(
+        "SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'product_verification_codes'
+           AND COLUMN_NAME = 'product_id' AND REFERENCED_TABLE_NAME IS NOT NULL"
+    )->fetchAll();
+    foreach ($foreignKeys as $foreignKey) {
+        $constraint = str_replace('`', '``', (string) $foreignKey['CONSTRAINT_NAME']);
+        $pdo->exec('ALTER TABLE product_verification_codes DROP FOREIGN KEY `' . $constraint . '`');
+    }
+    if ($legacyProductColumn['Null'] !== 'YES') {
+        $pdo->exec('ALTER TABLE product_verification_codes MODIFY product_id INT UNSIGNED NULL DEFAULT NULL');
+    }
 }
+$pdo->exec(
+    "CREATE TABLE IF NOT EXISTS product_verification_code_categories (
+      verification_code_id BIGINT UNSIGNED NOT NULL,
+      category_id INT UNSIGNED NOT NULL,
+      PRIMARY KEY (verification_code_id, category_id),
+      KEY idx_verification_code_categories_category (category_id),
+      CONSTRAINT fk_verification_code_categories_code
+        FOREIGN KEY (verification_code_id) REFERENCES product_verification_codes (id) ON DELETE CASCADE,
+      CONSTRAINT fk_verification_code_categories_category
+        FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+);
 
 if (empty($_SESSION['product_verification_csrf'])) {
     $_SESSION['product_verification_csrf'] = bin2hex(random_bytes(32));
@@ -45,62 +64,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     try {
         if ($action === 'create') {
-            $productId = (int) ($_POST['product_id'] ?? 0);
-            $categoryText = trim((string) ($_POST['category_text'] ?? ''));
-            $rawCodes = trim((string) ($_POST['codes'] ?? ''));
-            $codesToAdd = preg_split('/\R/u', $rawCodes) ?: [];
-            $codesToAdd = array_values(array_filter(array_map('trim', $codesToAdd), static fn(string $code): bool => $code !== ''));
-            if ($productId <= 0) {
-                throw new RuntimeException('یک محصول انتخاب کنید.');
+            $code = trim((string) ($_POST['code'] ?? ''));
+            $categoryIds = isset($_POST['category_ids']) && is_array($_POST['category_ids'])
+                ? array_values(array_unique(array_filter(array_map('intval', $_POST['category_ids']), static fn(int $id): bool => $id > 0)))
+                : [];
+            if (!preg_match('/\A[A-Za-z0-9_-]{1,32}\z/', $code)) {
+                throw new RuntimeException('کد باید ۱ تا ۳۲ نویسه و فقط شامل حروف انگلیسی، عدد، خط تیره یا زیرخط باشد.');
             }
-            if ($categoryText === '' || mb_strlen($categoryText, 'UTF-8') > 191) {
-                throw new RuntimeException('متن دسته‌بندی را وارد کنید؛ حداکثر ۱۹۱ نویسه.');
+            if ($categoryIds === []) {
+                throw new RuntimeException('حداقل یک دسته‌بندی انتخاب کنید.');
             }
-            if ($codesToAdd === [] || count($codesToAdd) > 500) {
-                throw new RuntimeException('حداقل یک کد و حداکثر ۵۰۰ کد در هر بار وارد کنید.');
-            }
-            $seenCodes = [];
-            foreach ($codesToAdd as $code) {
-                if (!preg_match('/\A[A-Za-z0-9_-]{1,32}\z/', $code)) {
-                    throw new RuntimeException('هر کد باید ۱ تا ۳۲ نویسه و فقط شامل حروف انگلیسی، عدد، خط تیره یا زیرخط باشد.');
-                }
-                $normalized = strtolower($code);
-                if (isset($seenCodes[$normalized])) {
-                    throw new RuntimeException('کد تکراری در فهرست واردشده وجود دارد: ' . $code);
-                }
-                $seenCodes[$normalized] = true;
-            }
-            $productStmt = $pdo->prepare('SELECT id, name FROM products WHERE id = ? LIMIT 1');
-            $productStmt->execute([$productId]);
-            $product = $productStmt->fetch();
-            if (!$product) {
-                throw new RuntimeException('محصول انتخاب‌شده پیدا نشد.');
+            $categoryPlaceholders = implode(',', array_fill(0, count($categoryIds), '?'));
+            $validCategoriesStmt = $pdo->prepare('SELECT id FROM categories WHERE id IN (' . $categoryPlaceholders . ')');
+            $validCategoriesStmt->execute($categoryIds);
+            $validCategoryIds = array_map('intval', array_column($validCategoriesStmt->fetchAll(), 'id'));
+            if (count($validCategoryIds) !== count($categoryIds)) {
+                throw new RuntimeException('یکی از دسته‌بندی‌های انتخاب‌شده معتبر نیست.');
             }
 
             $pdo->beginTransaction();
-            $insert = $pdo->prepare(
-                'INSERT INTO product_verification_codes (code, product_id, category_text) VALUES (?, ?, ?)'
-            );
-            foreach ($codesToAdd as $code) {
-                try {
-                    $insert->execute([$code, $productId, $categoryText]);
-                } catch (PDOException $e) {
-                    if ((string) $e->getCode() === '23000') {
-                        throw new RuntimeException('این کد قبلاً ثبت شده است: ' . $code);
-                    }
-                    throw $e;
+            try {
+                $insert = $pdo->prepare('INSERT INTO product_verification_codes (code) VALUES (?)');
+                $insert->execute([$code]);
+            } catch (PDOException $e) {
+                if ((string) $e->getCode() === '23000') {
+                    throw new RuntimeException('این کد قبلاً ثبت شده است: ' . $code);
                 }
+                throw $e;
+            }
+            $verificationCodeId = (int) $pdo->lastInsertId();
+            $linkCategory = $pdo->prepare(
+                'INSERT INTO product_verification_code_categories (verification_code_id, category_id) VALUES (?, ?)'
+            );
+            foreach ($validCategoryIds as $categoryId) {
+                $linkCategory->execute([$verificationCodeId, $categoryId]);
             }
             $pdo->commit();
             cms_audit_simple(
                 $pdo,
                 'product_verification.create',
-                cms_current_username() . ' ' . count($codesToAdd) . ' کد برای محصول «' . $product['name'] . '» ثبت کرد',
-                'product',
-                $productId,
-                (string) $product['name']
+                cms_current_username() . ' کد «' . $code . '» را با دسته‌بندی‌های انتخاب‌شده ثبت کرد',
+                'product_verification',
+                $verificationCodeId,
+                $code
             );
-            cms_flash(count($codesToAdd) . ' کد برای «' . $product['name'] . '» ثبت شد.');
+            cms_flash('کد و دسته‌بندی‌های انتخاب‌شده ثبت شدند.');
+        } elseif ($action === 'save_categories') {
+            $verificationCodeId = (int) ($_POST['id'] ?? 0);
+            $categoryIds = isset($_POST['category_ids']) && is_array($_POST['category_ids'])
+                ? array_values(array_unique(array_filter(array_map('intval', $_POST['category_ids']), static fn(int $id): bool => $id > 0)))
+                : [];
+            if ($verificationCodeId <= 0 || $categoryIds === []) {
+                throw new RuntimeException('حداقل یک دسته‌بندی انتخاب کنید.');
+            }
+            $categoryPlaceholders = implode(',', array_fill(0, count($categoryIds), '?'));
+            $validCategoriesStmt = $pdo->prepare('SELECT id FROM categories WHERE id IN (' . $categoryPlaceholders . ')');
+            $validCategoriesStmt->execute($categoryIds);
+            $validCategoryIds = array_map('intval', array_column($validCategoriesStmt->fetchAll(), 'id'));
+            if (count($validCategoryIds) !== count($categoryIds)) {
+                throw new RuntimeException('یکی از دسته‌بندی‌های انتخاب‌شده معتبر نیست.');
+            }
+            $pdo->beginTransaction();
+            $existsStmt = $pdo->prepare('SELECT id FROM product_verification_codes WHERE id = ? LIMIT 1');
+            $existsStmt->execute([$verificationCodeId]);
+            if (!$existsStmt->fetch()) {
+                throw new RuntimeException('کد پیدا نشد.');
+            }
+            $deleteCategories = $pdo->prepare('DELETE FROM product_verification_code_categories WHERE verification_code_id = ?');
+            $deleteCategories->execute([$verificationCodeId]);
+            $linkCategory = $pdo->prepare(
+                'INSERT INTO product_verification_code_categories (verification_code_id, category_id) VALUES (?, ?)'
+            );
+            foreach ($validCategoryIds as $categoryId) {
+                $linkCategory->execute([$verificationCodeId, $categoryId]);
+            }
+            $pdo->commit();
+            cms_flash('دسته‌بندی‌های کد به‌روز شد.');
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $stmt = $pdo->prepare(
@@ -118,67 +157,128 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     cms_redirect($baseUrl);
 }
 
-$products = $pdo->query('SELECT id, name, visual_id FROM products ORDER BY name ASC')->fetchAll() ?: [];
+$categories = $pdo->query('SELECT id, name FROM categories ORDER BY sort_order ASC, name ASC')->fetchAll() ?: [];
+$editId = max(0, (int) ($_GET['edit'] ?? 0));
+$editCode = null;
+$selectedCategoryIds = [];
+if ($editId > 0) {
+    $editStmt = $pdo->prepare(
+        'SELECT v.id, v.code
+         FROM product_verification_codes v
+         WHERE v.id = ? LIMIT 1'
+    );
+    $editStmt->execute([$editId]);
+    $editCode = $editStmt->fetch() ?: null;
+    if ($editCode) {
+        $selectedStmt = $pdo->prepare(
+            'SELECT category_id FROM product_verification_code_categories WHERE verification_code_id = ?'
+        );
+        $selectedStmt->execute([$editId]);
+        $selectedCategoryIds = array_map('intval', array_column($selectedStmt->fetchAll(), 'category_id'));
+    }
+}
 $query = trim((string) ($_GET['q'] ?? ''));
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $pageSize = 50;
 $where = '';
 $params = [];
 if ($query !== '') {
-    $where = 'WHERE (v.code LIKE ? OR p.name LIKE ? OR p.visual_id LIKE ?)';
+    $where = 'WHERE (v.code LIKE ? OR EXISTS (
+        SELECT 1 FROM product_verification_code_categories vc
+        JOIN categories c ON c.id = vc.category_id
+        WHERE vc.verification_code_id = v.id AND c.name LIKE ?
+    ))';
     $like = '%' . $query . '%';
-    $params = [$like, $like, $like];
+    $params = [$like, $like];
 }
 $countStmt = $pdo->prepare(
-    'SELECT COUNT(*) FROM product_verification_codes v JOIN products p ON p.id = v.product_id ' . $where
+    'SELECT COUNT(*) FROM product_verification_codes v ' . $where
 );
 $countStmt->execute($params);
 $total = (int) $countStmt->fetchColumn();
 $pages = max(1, (int) ceil($total / $pageSize));
 $page = min($page, $pages);
 $listStmt = $pdo->prepare(
-    'SELECT v.id, v.code, v.product_id, v.is_active, v.created_at, p.name AS product_name, p.visual_id
-            , v.category_text
-     FROM product_verification_codes v
-     JOIN products p ON p.id = v.product_id ' . $where . '
+    'SELECT v.id, v.code, v.is_active, v.created_at
+     FROM product_verification_codes v ' . $where . '
      ORDER BY v.id DESC LIMIT ' . $pageSize . ' OFFSET ' . (($page - 1) * $pageSize)
 );
 $listStmt->execute($params);
 $codes = $listStmt->fetchAll() ?: [];
+$categoryNamesByCode = [];
+if ($codes !== []) {
+    $visibleCodeIds = array_map(static fn(array $item): int => (int) $item['id'], $codes);
+    $codePlaceholders = implode(',', array_fill(0, count($visibleCodeIds), '?'));
+    $codeCategoriesStmt = $pdo->prepare(
+        'SELECT vcc.verification_code_id, c.name
+         FROM product_verification_code_categories vcc
+         JOIN categories c ON c.id = vcc.category_id
+         WHERE vcc.verification_code_id IN (' . $codePlaceholders . ')
+         ORDER BY c.sort_order ASC, c.name ASC'
+    );
+    $codeCategoriesStmt->execute($visibleCodeIds);
+    foreach ($codeCategoriesStmt->fetchAll() as $row) {
+        $categoryNamesByCode[(int) $row['verification_code_id']][] = (string) $row['name'];
+    }
+}
 
 cms_layout_start('کدهای اصالت محصول', cms_current_username(), 'shop');
 ?>
 <div class="cms-page-head">
   <div>
     <h1 style="margin:0">کدهای اصالت محصول</h1>
-    <p class="cms-muted" style="margin:.35rem 0 0">کدهای خودتان را وارد کنید تا به محصول وصل شوند. اتصال QR و صفحه نمایش نتیجه در مرحله بعد انجام می‌شود.</p>
+    <p class="cms-muted" style="margin:.35rem 0 0">یک کد وارد کنید و هر تعداد از دسته‌بندی‌های تعریف‌شده در CMS را به آن اختصاص دهید.</p>
   </div>
 </div>
 
+<?php if ($editCode): ?>
 <form class="cms-panel" method="post" style="margin-bottom:1.25rem">
-  <h2 style="margin-top:0">ثبت کد برای محصول</h2>
+  <h2 style="margin-top:0">ویرایش دسته‌بندی کد <?= cms_h((string) $editCode['code']) ?></h2>
+  <input type="hidden" name="csrf_token" value="<?= cms_h($csrf) ?>">
+  <input type="hidden" name="action" value="save_categories">
+  <input type="hidden" name="id" value="<?= (int) $editCode['id'] ?>">
+  <fieldset class="cms-panel" style="margin:0;padding:1rem">
+    <legend class="cms-label">دسته‌بندی‌ها (چند مورد قابل انتخاب است)</legend>
+    <?php if ($categories === []): ?>
+      <p class="cms-empty">ابتدا در CMS دسته‌بندی تعریف کنید.</p>
+    <?php else: foreach ($categories as $category): ?>
+      <label class="cms-check" style="margin:.5rem 0">
+        <input type="checkbox" name="category_ids[]" value="<?= (int) $category['id'] ?>" <?= in_array((int) $category['id'], $selectedCategoryIds, true) ? 'checked' : '' ?>>
+        <?= cms_h((string) $category['name']) ?>
+      </label>
+    <?php endforeach; endif; ?>
+  </fieldset>
+  <div class="cms-btn-row">
+    <button class="cms-btn" type="submit">ذخیره دسته‌بندی‌ها</button>
+    <a class="cms-btn cms-btn--secondary" href="product-verification.php">انصراف</a>
+  </div>
+</form>
+<?php else: ?>
+<form class="cms-panel" method="post" style="margin-bottom:1.25rem">
+  <h2 style="margin-top:0">ثبت کد و دسته‌بندی‌ها</h2>
   <input type="hidden" name="csrf_token" value="<?= cms_h($csrf) ?>">
   <input type="hidden" name="action" value="create">
-  <label class="cms-field"><span class="cms-label">محصول</span>
-      <select class="cms-select" name="product_id" required>
-        <option value="">انتخاب محصول</option>
-        <?php foreach ($products as $product): ?>
-          <option value="<?= (int) $product['id'] ?>"><?= cms_h((string) $product['name']) ?><?= !empty($product['visual_id']) ? ' — ' . cms_h((string) $product['visual_id']) : '' ?></option>
-        <?php endforeach; ?>
-      </select>
+  <label class="cms-field"><span class="cms-label">کد</span>
+    <input class="cms-input" name="code" maxlength="32" required dir="ltr" style="text-align:left" placeholder="ST-EXAMPLE-001">
   </label>
-  <label class="cms-field"><span class="cms-label">متن دسته‌بندی (دستی)</span>
-    <input class="cms-input" name="category_text" maxlength="191" required placeholder="مثال: قطعات سیستم تایمینگ TU5">
-  </label>
-  <label class="cms-field"><span class="cms-label">کدها (هر کد در یک خط)</span>
-    <textarea class="cms-textarea" name="codes" rows="6" required dir="ltr" style="text-align:left" placeholder="ST-EXAMPLE-001&#10;ST-EXAMPLE-002"></textarea>
-  </label>
-  <p class="cms-muted" style="margin:.25rem 0 1rem">هر کد باید یکتا و ۱ تا ۳۲ نویسه باشد؛ فقط حروف انگلیسی، عدد، خط تیره و زیرخط پذیرفته می‌شود. در هر بار حداکثر ۵۰۰ کد ثبت کنید.</p>
-  <div class="cms-btn-row"><button class="cms-btn" type="submit">ثبت کدها</button></div>
+  <fieldset class="cms-panel" style="margin:0;padding:1rem">
+    <legend class="cms-label">دسته‌بندی‌ها (چند مورد قابل انتخاب است)</legend>
+    <?php if ($categories === []): ?>
+      <p class="cms-empty">ابتدا در CMS دسته‌بندی تعریف کنید.</p>
+    <?php else: foreach ($categories as $category): ?>
+      <label class="cms-check" style="margin:.5rem 0">
+        <input type="checkbox" name="category_ids[]" value="<?= (int) $category['id'] ?>">
+        <?= cms_h((string) $category['name']) ?>
+      </label>
+    <?php endforeach; endif; ?>
+  </fieldset>
+  <p class="cms-muted" style="margin:.75rem 0 1rem">هر کد باید یکتا و ۱ تا ۳۲ نویسه باشد؛ فقط حروف انگلیسی، عدد، خط تیره و زیرخط پذیرفته می‌شود.</p>
+  <div class="cms-btn-row"><button class="cms-btn" type="submit">ثبت کد</button></div>
 </form>
+<?php endif; ?>
 
 <form class="cms-search" method="get" action="product-verification.php">
-  <input class="cms-input" name="q" value="<?= cms_h($query) ?>" placeholder="جست‌وجوی کد، نام محصول یا شناسه" style="min-width:18rem">
+  <input class="cms-input" name="q" value="<?= cms_h($query) ?>" placeholder="جست‌وجوی کد یا دسته‌بندی" style="min-width:18rem">
   <button class="cms-btn" type="submit">جست‌وجو</button>
   <?php if ($query !== ''): ?><a class="cms-btn cms-btn--ghost" href="product-verification.php">پاک کردن</a><?php endif; ?>
 </form>
@@ -188,23 +288,24 @@ cms_layout_start('کدهای اصالت محصول', cms_current_username(), 'sh
     <p class="cms-empty">کدی برای نمایش وجود ندارد.</p>
   <?php else: ?>
   <table class="cms-table">
-    <thead><tr><th>کد</th><th>محصول</th><th>متن دسته‌بندی</th><th>شناسه محصول</th><th>وضعیت</th><th>تاریخ ساخت</th><th></th></tr></thead>
+    <thead><tr><th>کد</th><th>دسته‌بندی‌ها</th><th>وضعیت</th><th>تاریخ ساخت</th><th></th></tr></thead>
     <tbody>
       <?php foreach ($codes as $item): ?>
       <tr>
         <td dir="ltr" style="font-family:monospace;font-weight:700"><?= cms_h((string) $item['code']) ?></td>
-        <td><?= cms_h((string) $item['product_name']) ?></td>
-        <td><?= cms_h((string) $item['category_text']) ?></td>
-        <td><?= cms_h((string) ($item['visual_id'] ?? '—')) ?></td>
+        <td><?= cms_h(implode('، ', $categoryNamesByCode[(int) $item['id']] ?? [])) ?: '—' ?></td>
         <td><?= (int) $item['is_active'] === 1 ? 'فعال' : 'غیرفعال' ?></td>
         <td><?= cms_h((string) $item['created_at']) ?></td>
         <td>
+          <div class="cms-btn-row" style="margin:0">
+          <a class="cms-btn cms-btn--secondary" href="product-verification.php?edit=<?= (int) $item['id'] ?>">دسته‌بندی‌ها</a>
           <form method="post" style="margin:0">
             <input type="hidden" name="csrf_token" value="<?= cms_h($csrf) ?>">
             <input type="hidden" name="action" value="toggle">
             <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
             <button class="cms-btn cms-btn--secondary" type="submit"><?= (int) $item['is_active'] === 1 ? 'غیرفعال‌کردن' : 'فعال‌کردن' ?></button>
           </form>
+          </div>
         </td>
       </tr>
       <?php endforeach; ?>
