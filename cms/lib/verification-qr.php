@@ -28,6 +28,10 @@ function verification_qr_label_font_size(string $label, int $width): int
 
 function verification_qr_font_path(): ?string
 {
+    $tekoPath = __DIR__ . '/Orbitron.ttf';
+    if (is_file($tekoPath)) {
+        return $tekoPath;
+    }
     foreach ([
         'C:/Windows/Fonts/arialbd.ttf',
         'C:/Windows/Fonts/arial.ttf',
@@ -56,9 +60,9 @@ function verification_qr_svg(array $matrix): string
     $height = $labelHeight + $gap + $qrSize - ($quiet * $module);
     $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' . $width . '" height="' . $height . '" viewBox="0 0 ' . $width . ' ' . $height . '" shape-rendering="crispEdges">';
     $svg .= '<rect width="100%" height="100%" fill="white"/>';
-    $svg .= '<text x="' . ($brandWidth + $quiet * $module) . '" y="' . ($fontSize + 2) . '" text-anchor="start" textLength="' . $patternWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Arial,sans-serif" font-size="' . $fontSize . '" font-weight="bold">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
+    $svg .= '<text x="' . ($brandWidth + $quiet * $module) . '" y="' . ($fontSize - 15) . '" text-anchor="start" textLength="' . $patternWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Orbitron,Arial,sans-serif" font-size="' . $fontSize . '" font-weight="600">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
     $brandCenterY = $labelHeight + $gap + ($patternWidth / 2);
-    $svg .= '<text transform="translate(' . ($brandWidth / 2) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="Arial,sans-serif" font-size="20" font-weight="bold" letter-spacing="2">STARTECH</text>';
+    $svg .= '<text transform="translate(' . (($brandWidth / 2) + 20) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="Arial,sans-serif" font-size="24" font-weight="bold" letter-spacing="2">STARTECH</text>';
     $svg .= '<g fill="black">';
     foreach ($matrix['bcode'] as $y => $row) {
         foreach ($row as $x => $dark) {
@@ -110,7 +114,7 @@ function verification_qr_png(array $matrix): string
             $textWidth = max(1, $bounds[2] - $bounds[0]);
         }
         $x = $brandWidth + ($quiet * $scale) + (int) (($patternWidth - $textWidth) / 2) - $bounds[0];
-        $baseline = $fontSize + 2;
+        $baseline = $fontSize - 15;
         imagettftext($image, $size, 0, $x, $baseline, $black, $fontPath, $label);
     } else {
         $font = 5;
@@ -125,13 +129,13 @@ function verification_qr_png(array $matrix): string
         $brandMaxX = max($brandBounds[0], $brandBounds[2], $brandBounds[4], $brandBounds[6]);
         $brandMinY = min($brandBounds[1], $brandBounds[3], $brandBounds[5], $brandBounds[7]);
         $brandMaxY = max($brandBounds[1], $brandBounds[3], $brandBounds[5], $brandBounds[7]);
-        $brandX = (int) (($brandWidth - ($brandMaxX - $brandMinX)) / 2) - $brandMinX;
+        $brandX = (int) (($brandWidth - ($brandMaxX - $brandMinX)) / 2) - $brandMinX + 20;
         $brandY = $brandCenterY - (int) (($brandMinY + $brandMaxY) / 2);
-        imagettftext($image, 20, 90, $brandX, $brandY, $black, $fontPath, 'STARTECH');
+        imagettftext($image, 24, 90, $brandX, $brandY, $black, $fontPath, 'STARTECH');
     } else {
         $brandFont = 5;
         $brandHeight = imagefontwidth($brandFont) * strlen('STARTECH');
-        imagestringup($image, $brandFont, (int) (($brandWidth - imagefontheight($brandFont)) / 2), $brandCenterY + (int) ($brandHeight / 2), 'STARTECH', $black);
+        imagestringup($image, $brandFont, (int) (($brandWidth - imagefontheight($brandFont)) / 2) + 20, $brandCenterY + (int) ($brandHeight / 2), 'STARTECH', $black);
     }
     foreach ($matrix['bcode'] as $y => $row) {
         foreach ($row as $x => $dark) {
