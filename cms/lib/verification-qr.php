@@ -51,7 +51,6 @@ function verification_qr_brand_font_path(): ?string
     return is_file($path) ? $path : verification_qr_font_path();
 }
 
-function verification_qr_brand_font_path(): ?string
 {
     $path = __DIR__ . '/ChangaOne-Regular.ttf';
     return is_file($path) ? $path : verification_qr_font_path();
@@ -135,7 +134,6 @@ function verification_qr_png(array $matrix): string
         imagestring($image, $font, $x, max(0, (int) (($labelHeight - imagefontheight($font)) / 2)), $label, $black);
     }
     $brandCenterY = $labelHeight + $gap + (int) ($patternWidth / 2);
-    $brandFontPath = verification_qr_brand_font_path();
     $brandFontPath = verification_qr_brand_font_path();
     if ($brandFontPath !== null && function_exists('imagettftext')) {
         $brandBounds = imagettfbbox(24, 90, $brandFontPath, 'STARTECH');
