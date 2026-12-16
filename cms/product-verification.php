@@ -298,6 +298,7 @@ cms_layout_start('کدهای اصالت محصول', cms_current_username(), 'sh
         <td><?= cms_h((string) $item['created_at']) ?></td>
         <td>
           <div class="cms-btn-row" style="margin:0">
+          <a class="cms-btn cms-btn--secondary" href="<?= cms_h(cms_site_base() . '/verification.php?code=' . rawurlencode((string) $item['code'])) ?>" target="_blank" rel="noopener">لینک QR / مشاهده</a>
           <a class="cms-btn cms-btn--secondary" href="product-verification.php?edit=<?= (int) $item['id'] ?>">دسته‌بندی‌ها</a>
           <form method="post" style="margin:0">
             <input type="hidden" name="csrf_token" value="<?= cms_h($csrf) ?>">
