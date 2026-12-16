@@ -116,17 +116,17 @@ function verification_qr_svg(array $matrix): string
     $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="45mm" height="30mm" viewBox="0 0 450 300" shape-rendering="crispEdges">';
     $svg .= '<rect width="100%" height="100%" fill="white"/>';
     $svg .= '<text x="' . ($contentLeft + $brandWidth + $quiet * $module - (int) (($labelTargetWidth - $patternWidth) / 2)) . '" y="' . ($fontSize + $topPadding - 5) . '" text-anchor="start" textLength="' . $labelTargetWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Rajdhani,Arial,sans-serif" font-size="' . $fontSize . '" font-weight="700">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
-    $brandCenterY = $labelHeight + $gap + ($patternWidth / 2);
+    $brandCenterY = $labelHeight + $gap + ($patternWidth / 2) - 10;
     $svg .= '<text transform="translate(' . ($contentLeft + ($brandWidth / 2) + 15) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="\'Changa One\',Arial,sans-serif" font-size="16" font-weight="normal" letter-spacing="1">STARTECH</text>';
     $category = trim((string) ($matrix['category'] ?? ''));
     if ($category !== '') {
-        $svg .= '<text x="' . ($contentLeft + $brandWidth + ($qrSize / 2)) . '" y="' . ($height - 12) . '" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" fill="black" font-family="Vazirmatn,Tahoma,sans-serif" font-size="28">' . htmlspecialchars($category, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
+        $svg .= '<text x="' . ($contentLeft + $brandWidth + ($qrSize / 2)) . '" y="' . ($height - 22) . '" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" fill="black" font-family="Vazirmatn,Tahoma,sans-serif" font-size="24">' . htmlspecialchars($category, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
     }
     $svg .= '<g fill="black">';
     foreach ($matrix['bcode'] as $y => $row) {
         foreach ($row as $x => $dark) {
             if ($dark) {
-                $svg .= '<rect x="' . ($contentLeft + $brandWidth + (($x + $quiet) * $module)) . '" y="' . ($labelHeight + $gap + ($y * $module)) . '" width="' . $module . '" height="' . $module . '"/>';
+                $svg .= '<rect x="' . ($contentLeft + $brandWidth + (($x + $quiet) * $module)) . '" y="' . ($labelHeight + $gap + ($y * $module) - 10) . '" width="' . $module . '" height="' . $module . '"/>';
             }
         }
     }
@@ -186,15 +186,15 @@ function verification_qr_png(array $matrix): string
         $x = $brandWidth + max(0, (int) (($qrSize - $textWidth) / 2));
         imagestring($image, $font, $x, max(0, (int) (($labelHeight - imagefontheight($font)) / 2)), $label, $black);
     }
-    $brandCenterY = $labelHeight + $gap + (int) ($patternWidth / 2);
+    $brandCenterY = $labelHeight + $gap + (int) ($patternWidth / 2) - 10;
     $category = trim((string) ($matrix['category'] ?? ''));
     $persianFont = verification_qr_persian_font_path();
     if ($category !== '' && $persianFont !== null && function_exists('imagettftext')) {
-        $categorySize = 28;
+        $categorySize = 24;
         $categoryBounds = imagettfbbox($categorySize, 0, $persianFont, verification_qr_shape_persian($category));
         $categoryWidth = max(1, $categoryBounds[2] - $categoryBounds[0]);
         $categoryX = $contentLeft + $brandWidth + (int) (($qrSize - $categoryWidth) / 2) - $categoryBounds[0];
-        imagettftext($image, $categorySize, 0, $categoryX, imagesy($image) - 12, $black, $persianFont, verification_qr_shape_persian($category));
+        imagettftext($image, $categorySize, 0, $categoryX, imagesy($image) - 22, $black, $persianFont, verification_qr_shape_persian($category));
     }
     $brandFontPath = verification_qr_brand_font_path();
     if ($brandFontPath !== null && function_exists('imagettftext')) {
@@ -215,7 +215,7 @@ function verification_qr_png(array $matrix): string
         foreach ($row as $x => $dark) {
             if ($dark) {
                 $left = $contentLeft + $brandWidth + (($x + $quiet) * $scale);
-                $top = $labelHeight + $gap + ($y * $scale);
+                $top = $labelHeight + $gap + ($y * $scale) - 10;
                 imagefilledrectangle($image, $left, $top, $left + $scale - 1, $top + $scale - 1, $black);
             }
         }
