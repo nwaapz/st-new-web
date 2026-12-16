@@ -57,6 +57,7 @@ function admin_audit_action_labels(): array
         'order.cheque.delete' => 'حذف چک',
         'product.save' => 'ذخیره محصول',
         'product.delete' => 'حذف محصول',
+        'product_verification.create' => 'ساخت کد اصالت محصول',
         'category.save' => 'ذخیره دسته',
         'category.delete' => 'حذف دسته',
         'factory.save' => 'ذخیره کارخانه',
@@ -226,7 +227,7 @@ function admin_audit_list(PDO $pdo, array $filters = [], int $page = 1, int $pag
         if ($category === 'order') {
             $where[] = "action LIKE 'order.%'";
         } elseif ($category === 'catalog') {
-            $where[] = "(action LIKE 'product.%' OR action LIKE 'category.%' OR action LIKE 'factory.%'
+            $where[] = "(action LIKE 'product.%' OR action LIKE 'product_verification.%' OR action LIKE 'category.%' OR action LIKE 'factory.%'
                 OR action LIKE 'car_model.%'                 OR action LIKE 'product_series.%' OR action LIKE 'price_import.%'
                 OR action LIKE 'price_sheet.%' OR action LIKE 'product_review.%' OR action LIKE 'flash_deal.%')";
         } elseif ($category === 'media') {

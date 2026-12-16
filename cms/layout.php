@@ -82,6 +82,7 @@ function cms_layout_start(string $title, string $username = '', string $section 
             'categories.php' => 'دسته‌بندی‌ها',
             'product-series.php' => 'سری محصولات',
             'products.php' => 'محصولات',
+            'product-verification.php' => 'کدهای اصالت محصول',
             'media-upload.php' => 'آپلود تصاویر',
             'media-library.php' => 'کتابخانه تصاویر',
             'price-sheet.php' => 'لیست قیمت',
