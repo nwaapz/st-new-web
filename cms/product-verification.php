@@ -299,7 +299,7 @@ cms_layout_start('کدهای اصالت محصول', cms_current_username(), 'sh
         <td>
           <?php foreach ($categoryItemsByCode[(int) $item['id']] ?? [] as $categoryItem): ?>
           <div style="display:inline-block;vertical-align:top;margin:0 12px 12px 0;text-align:center">
-            <img src="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;category_id=<?= (int) $categoryItem['id'] ?>&amp;format=png&amp;v=32" width="120" loading="lazy" alt="QR <?= cms_h((string) $categoryItem['name']) ?>" style="display:block;background:white">
+            <img src="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;category_id=<?= (int) $categoryItem['id'] ?>&amp;format=png&amp;v=36" width="120" loading="lazy" alt="QR <?= cms_h((string) $categoryItem['name']) ?>" style="display:block;background:white">
             <strong><?= cms_h((string) $categoryItem['name']) ?></strong>
             <div class="cms-btn-row">
               <a class="cms-btn cms-btn--secondary" href="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;category_id=<?= (int) $categoryItem['id'] ?>&amp;format=png&amp;download=1">PNG</a>

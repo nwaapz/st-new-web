@@ -110,8 +110,8 @@ function verification_qr_svg(array $matrix): string
     $topPadding = 30;
     $labelHeight = $fontSize + 13 + $topPadding;
     $gap = 5;
-    $width = $brandWidth + $qrSize + $brandWidth;
-    $height = $labelHeight + $gap + $qrSize - ($quiet * $module) + 65;
+    $width = $brandWidth + $qrSize + 8;
+    $height = $labelHeight + $gap + $qrSize - ($quiet * $module) + 45;
     $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' . $width . '" height="' . $height . '" viewBox="0 0 ' . $width . ' ' . $height . '" shape-rendering="crispEdges">';
     $svg .= '<rect width="100%" height="100%" fill="white"/>';
     $svg .= '<text x="' . ($brandWidth + $quiet * $module - (int) round($patternWidth * 0.05)) . '" y="' . ($fontSize + $topPadding - 5) . '" text-anchor="start" textLength="' . $labelTargetWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Rajdhani,Arial,sans-serif" font-size="' . $fontSize . '" font-weight="700">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
@@ -156,7 +156,7 @@ function verification_qr_png(array $matrix): string
     $topPadding = 30;
     $labelHeight = $fontSize + 13 + $topPadding;
     $gap = 5;
-    $image = imagecreatetruecolor($brandWidth + $qrSize + $brandWidth, $labelHeight + $gap + $qrSize - ($quiet * $scale) + 65);
+    $image = imagecreatetruecolor($brandWidth + $qrSize + 8, $labelHeight + $gap + $qrSize - ($quiet * $scale) + 45);
     if ($image === false) {
         throw new RuntimeException('QR image creation failed.');
     }
@@ -191,7 +191,7 @@ function verification_qr_png(array $matrix): string
         $categoryBounds = imagettfbbox($categorySize, 0, $persianFont, verification_qr_shape_persian($category));
         $categoryWidth = max(1, $categoryBounds[2] - $categoryBounds[0]);
         $categoryX = $brandWidth + (int) (($qrSize - $categoryWidth) / 2) - $categoryBounds[0];
-        imagettftext($image, $categorySize, 0, $categoryX, imagesy($image) - 42, $black, $persianFont, verification_qr_shape_persian($category));
+        imagettftext($image, $categorySize, 0, $categoryX, imagesy($image) - 32, $black, $persianFont, verification_qr_shape_persian($category));
     }
     $brandFontPath = verification_qr_brand_font_path();
     if ($brandFontPath !== null && function_exists('imagettftext')) {
