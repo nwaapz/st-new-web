@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/layout.php';
 require_once __DIR__ . '/lib/admin-audit.php';
+require_once __DIR__ . '/lib/verification-qr.php';
 
 cms_require_login();
 $pdo = cms_pdo();
@@ -288,17 +289,25 @@ cms_layout_start('کدهای اصالت محصول', cms_current_username(), 'sh
     <p class="cms-empty">کدی برای نمایش وجود ندارد.</p>
   <?php else: ?>
   <table class="cms-table">
-    <thead><tr><th>کد</th><th>دسته‌بندی‌ها</th><th>وضعیت</th><th>تاریخ ساخت</th><th></th></tr></thead>
+    <thead><tr><th>کد</th><th>QR</th><th>دسته‌بندی‌ها</th><th>وضعیت</th><th>تاریخ ساخت</th><th></th></tr></thead>
     <tbody>
       <?php foreach ($codes as $item): ?>
       <tr>
         <td dir="ltr" style="font-family:monospace;font-weight:700"><?= cms_h((string) $item['code']) ?></td>
+        <td>
+          <img src="verification-qr.php?id=<?= (int) $item['id'] ?>" width="120" height="120" loading="lazy" alt="QR <?= cms_h((string) $item['code']) ?>" style="display:block;background:white">
+          <div class="cms-btn-row">
+            <a class="cms-btn cms-btn--secondary" href="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;format=png&amp;download=1">دانلود PNG</a>
+            <a class="cms-btn cms-btn--secondary" href="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;format=svg&amp;download=1">دانلود SVG برای چاپ</a>
+          </div>
+          <small dir="ltr" style="display:block;max-width:20rem;overflow-wrap:anywhere"><?= cms_h(verification_public_url((string) $item['code'])) ?></small>
+        </td>
         <td><?= cms_h(implode('، ', $categoryNamesByCode[(int) $item['id']] ?? [])) ?: '—' ?></td>
         <td><?= (int) $item['is_active'] === 1 ? 'فعال' : 'غیرفعال' ?></td>
         <td><?= cms_h((string) $item['created_at']) ?></td>
         <td>
           <div class="cms-btn-row" style="margin:0">
-          <a class="cms-btn cms-btn--secondary" href="<?= cms_h(cms_site_base() . '/verification.php?code=' . rawurlencode((string) $item['code'])) ?>" target="_blank" rel="noopener">لینک QR / مشاهده</a>
+          <a class="cms-btn cms-btn--secondary" href="<?= cms_h(verification_public_url((string) $item['code'])) ?>" target="_blank" rel="noopener">لینک QR / مشاهده</a>
           <a class="cms-btn cms-btn--secondary" href="product-verification.php?edit=<?= (int) $item['id'] ?>">دسته‌بندی‌ها</a>
           <form method="post" style="margin:0">
             <input type="hidden" name="csrf_token" value="<?= cms_h($csrf) ?>">
