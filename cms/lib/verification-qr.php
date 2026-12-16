@@ -45,6 +45,18 @@ function verification_qr_font_path(): ?string
     return null;
 }
 
+function verification_qr_brand_font_path(): ?string
+{
+    $path = __DIR__ . '/ChangaOne-Regular.ttf';
+    return is_file($path) ? $path : verification_qr_font_path();
+}
+
+function verification_qr_brand_font_path(): ?string
+{
+    $path = __DIR__ . '/ChangaOne-Regular.ttf';
+    return is_file($path) ? $path : verification_qr_font_path();
+}
+
 function verification_qr_svg(array $matrix): string
 {
     $module = 10;
@@ -62,7 +74,7 @@ function verification_qr_svg(array $matrix): string
     $svg .= '<rect width="100%" height="100%" fill="white"/>';
     $svg .= '<text x="' . ($brandWidth + $quiet * $module) . '" y="' . ($fontSize - 15) . '" text-anchor="start" textLength="' . $patternWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Orbitron,Arial,sans-serif" font-size="' . $fontSize . '" font-weight="600">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
     $brandCenterY = $labelHeight + $gap + ($patternWidth / 2);
-    $svg .= '<text transform="translate(' . (($brandWidth / 2) + 20) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="Arial,sans-serif" font-size="24" font-weight="bold" letter-spacing="2">STARTECH</text>';
+    $svg .= '<text transform="translate(' . (($brandWidth / 2) + 20) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="\'Changa One\',Arial,sans-serif" font-size="24" font-weight="bold" letter-spacing="2">STARTECH</text>';
     $svg .= '<g fill="black">';
     foreach ($matrix['bcode'] as $y => $row) {
         foreach ($row as $x => $dark) {
@@ -123,15 +135,17 @@ function verification_qr_png(array $matrix): string
         imagestring($image, $font, $x, max(0, (int) (($labelHeight - imagefontheight($font)) / 2)), $label, $black);
     }
     $brandCenterY = $labelHeight + $gap + (int) ($patternWidth / 2);
-    if ($fontPath !== null && function_exists('imagettftext')) {
-        $brandBounds = imagettfbbox(20, 90, $fontPath, 'STARTECH');
+    $brandFontPath = verification_qr_brand_font_path();
+    $brandFontPath = verification_qr_brand_font_path();
+    if ($brandFontPath !== null && function_exists('imagettftext')) {
+        $brandBounds = imagettfbbox(24, 90, $brandFontPath, 'STARTECH');
         $brandMinX = min($brandBounds[0], $brandBounds[2], $brandBounds[4], $brandBounds[6]);
         $brandMaxX = max($brandBounds[0], $brandBounds[2], $brandBounds[4], $brandBounds[6]);
         $brandMinY = min($brandBounds[1], $brandBounds[3], $brandBounds[5], $brandBounds[7]);
         $brandMaxY = max($brandBounds[1], $brandBounds[3], $brandBounds[5], $brandBounds[7]);
         $brandX = (int) (($brandWidth - ($brandMaxX - $brandMinX)) / 2) - $brandMinX + 20;
         $brandY = $brandCenterY - (int) (($brandMinY + $brandMaxY) / 2);
-        imagettftext($image, 24, 90, $brandX, $brandY, $black, $fontPath, 'STARTECH');
+        imagettftext($image, 24, 90, $brandX, $brandY, $black, $brandFontPath, 'STARTECH');
     } else {
         $brandFont = 5;
         $brandHeight = imagefontwidth($brandFont) * strlen('STARTECH');

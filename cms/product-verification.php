@@ -295,7 +295,7 @@ cms_layout_start('کدهای اصالت محصول', cms_current_username(), 'sh
       <tr>
         <td dir="ltr" style="font-family:monospace;font-weight:700"><?= cms_h((string) $item['code']) ?></td>
         <td>
-          <img src="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;format=png&amp;v=15" width="120" loading="lazy" alt="QR <?= cms_h((string) $item['code']) ?>" style="display:block;background:white">
+          <img src="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;format=png&amp;v=16" width="120" loading="lazy" alt="QR <?= cms_h((string) $item['code']) ?>" style="display:block;background:white">
           <div class="cms-btn-row">
             <a class="cms-btn cms-btn--secondary" href="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;format=png&amp;download=1">دانلود PNG</a>
             <a class="cms-btn cms-btn--secondary" href="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;format=svg&amp;download=1">دانلود SVG برای چاپ</a>
