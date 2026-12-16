@@ -65,13 +65,14 @@ function verification_qr_svg(array $matrix): string
     $patternWidth = (int) $matrix['num_cols'] * $module;
     $label = (string) $matrix['label'];
     $fontSize = verification_qr_label_font_size($label, $patternWidth);
-    $labelHeight = $fontSize + 3;
+    $topPadding = 30;
+    $labelHeight = $fontSize + 13 + $topPadding;
     $gap = 5;
-    $width = $brandWidth + $qrSize;
-    $height = $labelHeight + $gap + $qrSize - ($quiet * $module);
+    $width = $brandWidth + $qrSize + $brandWidth;
+    $height = $labelHeight + $gap + $qrSize - ($quiet * $module) + 30;
     $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' . $width . '" height="' . $height . '" viewBox="0 0 ' . $width . ' ' . $height . '" shape-rendering="crispEdges">';
     $svg .= '<rect width="100%" height="100%" fill="white"/>';
-    $svg .= '<text x="' . ($brandWidth + $quiet * $module) . '" y="' . ($fontSize - 15) . '" text-anchor="start" textLength="' . $patternWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Orbitron,Arial,sans-serif" font-size="' . $fontSize . '" font-weight="600">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
+    $svg .= '<text x="' . ($brandWidth + $quiet * $module) . '" y="' . ($fontSize + $topPadding - 5) . '" text-anchor="start" textLength="' . $patternWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Orbitron,Arial,sans-serif" font-size="' . $fontSize . '" font-weight="600">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
     $brandCenterY = $labelHeight + $gap + ($patternWidth / 2);
     $svg .= '<text transform="translate(' . (($brandWidth / 2) + 20) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="\'Changa One\',Arial,sans-serif" font-size="24" font-weight="bold" letter-spacing="2">STARTECH</text>';
     $svg .= '<g fill="black">';
@@ -105,9 +106,10 @@ function verification_qr_png(array $matrix): string
             $fontSize = $candidate;
         }
     }
-    $labelHeight = $fontSize + 3;
+    $topPadding = 30;
+    $labelHeight = $fontSize + 13 + $topPadding;
     $gap = 5;
-    $image = imagecreatetruecolor($brandWidth + $qrSize, $labelHeight + $gap + $qrSize - ($quiet * $scale));
+    $image = imagecreatetruecolor($brandWidth + $qrSize + $brandWidth, $labelHeight + $gap + $qrSize - ($quiet * $scale) + 30);
     if ($image === false) {
         throw new RuntimeException('QR image creation failed.');
     }
@@ -125,7 +127,7 @@ function verification_qr_png(array $matrix): string
             $textWidth = max(1, $bounds[2] - $bounds[0]);
         }
         $x = $brandWidth + ($quiet * $scale) + (int) (($patternWidth - $textWidth) / 2) - $bounds[0];
-        $baseline = $fontSize - 15;
+        $baseline = $fontSize + $topPadding - 5;
         imagettftext($image, $size, 0, $x, $baseline, $black, $fontPath, $label);
     } else {
         $font = 5;
