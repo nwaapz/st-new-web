@@ -207,11 +207,12 @@ $listStmt = $pdo->prepare(
 $listStmt->execute($params);
 $codes = $listStmt->fetchAll() ?: [];
 $categoryNamesByCode = [];
+$categoryItemsByCode = [];
 if ($codes !== []) {
     $visibleCodeIds = array_map(static fn(array $item): int => (int) $item['id'], $codes);
     $codePlaceholders = implode(',', array_fill(0, count($visibleCodeIds), '?'));
     $codeCategoriesStmt = $pdo->prepare(
-        'SELECT vcc.verification_code_id, c.name
+        'SELECT vcc.verification_code_id, c.id, c.name
          FROM product_verification_code_categories vcc
          JOIN categories c ON c.id = vcc.category_id
          WHERE vcc.verification_code_id IN (' . $codePlaceholders . ')
@@ -220,6 +221,7 @@ if ($codes !== []) {
     $codeCategoriesStmt->execute($visibleCodeIds);
     foreach ($codeCategoriesStmt->fetchAll() as $row) {
         $categoryNamesByCode[(int) $row['verification_code_id']][] = (string) $row['name'];
+        $categoryItemsByCode[(int) $row['verification_code_id']][] = ['id' => (int) $row['id'], 'name' => (string) $row['name']];
     }
 }
 
@@ -295,11 +297,16 @@ cms_layout_start('کدهای اصالت محصول', cms_current_username(), 'sh
       <tr>
         <td dir="ltr" style="font-family:monospace;font-weight:700"><?= cms_h((string) $item['code']) ?></td>
         <td>
-          <img src="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;format=png&amp;v=31" width="120" loading="lazy" alt="QR <?= cms_h((string) $item['code']) ?>" style="display:block;background:white">
-          <div class="cms-btn-row">
-            <a class="cms-btn cms-btn--secondary" href="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;format=png&amp;download=1">دانلود PNG</a>
-            <a class="cms-btn cms-btn--secondary" href="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;format=svg&amp;download=1">دانلود SVG برای چاپ</a>
+          <?php foreach ($categoryItemsByCode[(int) $item['id']] ?? [] as $categoryItem): ?>
+          <div style="display:inline-block;vertical-align:top;margin:0 12px 12px 0;text-align:center">
+            <img src="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;category_id=<?= (int) $categoryItem['id'] ?>&amp;format=png&amp;v=32" width="120" loading="lazy" alt="QR <?= cms_h((string) $categoryItem['name']) ?>" style="display:block;background:white">
+            <strong><?= cms_h((string) $categoryItem['name']) ?></strong>
+            <div class="cms-btn-row">
+              <a class="cms-btn cms-btn--secondary" href="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;category_id=<?= (int) $categoryItem['id'] ?>&amp;format=png&amp;download=1">PNG</a>
+              <a class="cms-btn cms-btn--secondary" href="verification-qr.php?id=<?= (int) $item['id'] ?>&amp;category_id=<?= (int) $categoryItem['id'] ?>&amp;format=svg&amp;download=1">SVG</a>
+            </div>
           </div>
+          <?php endforeach; ?>
           <small dir="ltr" style="display:block;max-width:20rem;overflow-wrap:anywhere"><?= cms_h(verification_public_url((string) $item['code'])) ?></small>
         </td>
         <td><?= cms_h(implode('، ', $categoryNamesByCode[(int) $item['id']] ?? [])) ?: '—' ?></td>

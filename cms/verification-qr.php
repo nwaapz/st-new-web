@@ -23,9 +23,21 @@ try {
     }
     $code = (string) $record['code'];
     $matrix = verification_qr_matrix($code);
-    $categoryStmt = cms_pdo()->prepare('SELECT c.name FROM product_verification_code_categories vcc JOIN categories c ON c.id = vcc.category_id WHERE vcc.verification_code_id = ? ORDER BY c.name');
-    $categoryStmt->execute([$id]);
-    $matrix['category'] = implode('، ', array_map('strval', $categoryStmt->fetchAll(PDO::FETCH_COLUMN)));
+    $categoryId = filter_var($_GET['category_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($categoryId) {
+        $categoryStmt = cms_pdo()->prepare('SELECT c.name FROM product_verification_code_categories vcc JOIN categories c ON c.id = vcc.category_id WHERE vcc.verification_code_id = ? AND c.id = ? LIMIT 1');
+        $categoryStmt->execute([$id, $categoryId]);
+        $categoryName = $categoryStmt->fetchColumn();
+        if ($categoryName === false) {
+            http_response_code(404);
+            exit('Category not assigned to this code.');
+        }
+        $matrix['category'] = (string) $categoryName;
+    } else {
+        $categoryStmt = cms_pdo()->prepare('SELECT c.name FROM product_verification_code_categories vcc JOIN categories c ON c.id = vcc.category_id WHERE vcc.verification_code_id = ? ORDER BY c.name');
+        $categoryStmt->execute([$id]);
+        $matrix['category'] = implode('، ', array_map('strval', $categoryStmt->fetchAll(PDO::FETCH_COLUMN)));
+    }
     $data = $format === 'png' ? verification_qr_png($matrix) : verification_qr_svg($matrix);
     $filename = 'startech-qr-' . preg_replace('/[^A-Za-z0-9_-]/', '_', $code) . '.' . $format;
     header('Content-Type: ' . ($format === 'png' ? 'image/png' : 'image/svg+xml; charset=utf-8'));
