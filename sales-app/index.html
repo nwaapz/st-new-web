@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f04a24">
+<title>پرتال نمایندگان استارتک</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="192.png">
+<link rel="icon" href="192.png">
+<link rel="stylesheet" href="style.css">
+<body>
+<section id="login">
+ <div class="wrap">
+  <img class="logo" src="logo.webp" alt="StarTech Automotive Parts">
+  <form id="auth">
+   <h1>پرتال نمایندگان</h1>
+   <label><input dir="ltr" name="username" autocomplete="username" required placeholder=" "><span>نام کاربری</span><i data-icon="user"></i></label>
+   <label><input dir="ltr" name="password" type="password" autocomplete="current-password" required placeholder=" "><span>رمز عبور</span><button data-icon="eye-off" type="button" id="eye" aria-label="نمایش رمز عبور"></button></label>
+   <div id="error" role="alert"></div>
+   <button class="primary" disabled>ورود <i data-icon="log-in"></i></button>
+   <small>سامانه اصلی استارتک · نسخه وب</small>
+  </form>
+  <img class="banner" src="banner.webp" alt="تسمه و پولی استارتک">
+ </div>
+</section>
+<section id="app" hidden>
+ <header><button data-go="account" data-icon="user" aria-label="حساب کاربری"></button><button data-go="messages" data-icon="bell" aria-label="اعلان‌ها"></button><button data-go="cart" aria-label="سبد خرید"><i data-icon="shopping-cart"></i><b></b></button><img src="logo.webp" alt="StarTech"></header>
+ <div id="title"></div>
+ <main></main>
+ <nav></nav>
+</section>
+<div id="notice" role="status"></div>
+<script src="icons.js"></script><script src="offline.js"></script><script src="app.js"></script>
+</body></html>
+

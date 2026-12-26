@@ -117,7 +117,7 @@ function verification_qr_svg(array $matrix): string
     $svg .= '<rect width="100%" height="100%" fill="white"/>';
     $svg .= '<text x="' . ($contentLeft + $brandWidth + $quiet * $module - (int) (($labelTargetWidth - $patternWidth) / 2)) . '" y="' . ($fontSize + $topPadding - 5) . '" text-anchor="start" textLength="' . $labelTargetWidth . '" lengthAdjust="spacingAndGlyphs" fill="black" font-family="Rajdhani,Arial,sans-serif" font-size="' . $fontSize . '" font-weight="700">' . htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
     $brandCenterY = $labelHeight + $gap + ($patternWidth / 2) - 10;
-    $svg .= '<text transform="translate(' . ($contentLeft + ($brandWidth / 2) + 15) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="\'Changa One\',Arial,sans-serif" font-size="16" font-weight="normal" letter-spacing="1">STARTECH</text>';
+    $svg .= '<text transform="translate(' . ($contentLeft + ($brandWidth / 2) - 60) . ' ' . $brandCenterY . ') rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="black" font-family="\'Changa One\',Arial,sans-serif" font-size="16" font-weight="normal" letter-spacing="1">STARTECH</text>';
     $category = trim((string) ($matrix['category'] ?? ''));
     if ($category !== '') {
         $svg .= '<text x="' . ($contentLeft + $brandWidth + ($qrSize / 2)) . '" y="' . ($height - 22) . '" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" fill="black" font-family="Vazirmatn,Tahoma,sans-serif" font-size="24">' . htmlspecialchars($category, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
@@ -126,9 +126,20 @@ function verification_qr_svg(array $matrix): string
     foreach ($matrix['bcode'] as $y => $row) {
         foreach ($row as $x => $dark) {
             if ($dark) {
-                $svg .= '<rect x="' . ($contentLeft + $brandWidth + (($x + $quiet) * $module)) . '" y="' . ($labelHeight + $gap + ($y * $module) - 10) . '" width="' . $module . '" height="' . $module . '"/>';
+                $svg .= '<rect x="' . ($contentLeft + $brandWidth + (($x + $quiet) * $module) - 75) . '" y="' . ($labelHeight + $gap + ($y * $module) - 10) . '" width="' . $module . '" height="' . $module . '"/>';
             }
         }
+    }
+    $logoPath = __DIR__ . '/qr-side-logo.png';
+    if (is_file($logoPath)) {
+        $logoData = base64_encode((string) file_get_contents($logoPath));
+        $logoImage = imagecreatefrompng($logoPath);
+        $logoHeight = 108;
+        $logoWidth = $logoImage ? (int) round($logoHeight * imagesx($logoImage) / imagesy($logoImage)) : $logoHeight;
+        if ($logoImage) imagedestroy($logoImage);
+        $logoX = $contentLeft + $brandWidth + $qrSize - 84;
+        $logoY = $labelHeight + $gap + ($quiet * $module) - 1;
+        $svg .= '<image x="' . $logoX . '" y="' . $logoY . '" width="' . $logoWidth . '" height="' . $logoHeight . '" href="data:image/png;base64,' . $logoData . '"/>';
     }
     return $svg . '</g></svg>';
 }
@@ -203,21 +214,33 @@ function verification_qr_png(array $matrix): string
         $brandMaxX = max($brandBounds[0], $brandBounds[2], $brandBounds[4], $brandBounds[6]);
         $brandMinY = min($brandBounds[1], $brandBounds[3], $brandBounds[5], $brandBounds[7]);
         $brandMaxY = max($brandBounds[1], $brandBounds[3], $brandBounds[5], $brandBounds[7]);
-        $brandX = $contentLeft + (int) (($brandWidth - ($brandMaxX - $brandMinX)) / 2) - $brandMinX + 15;
+        $brandX = $contentLeft + (int) (($brandWidth - ($brandMaxX - $brandMinX)) / 2) - $brandMinX - 60;
         $brandY = $brandCenterY - (int) (($brandMinY + $brandMaxY) / 2);
         imagettftext($image, 16, 90, $brandX, $brandY, $black, $brandFontPath, 'STARTECH');
     } else {
         $brandFont = 5;
         $brandHeight = imagefontwidth($brandFont) * strlen('STARTECH');
-        imagestringup($image, $brandFont, (int) (($brandWidth - imagefontheight($brandFont)) / 2) + 15, $brandCenterY + (int) ($brandHeight / 2), 'STARTECH', $black);
+        imagestringup($image, $brandFont, (int) (($brandWidth - imagefontheight($brandFont)) / 2) - 60, $brandCenterY + (int) ($brandHeight / 2), 'STARTECH', $black);
     }
     foreach ($matrix['bcode'] as $y => $row) {
         foreach ($row as $x => $dark) {
             if ($dark) {
-                $left = $contentLeft + $brandWidth + (($x + $quiet) * $scale);
+                $left = $contentLeft + $brandWidth + (($x + $quiet) * $scale) - 75;
                 $top = $labelHeight + $gap + ($y * $scale) - 10;
                 imagefilledrectangle($image, $left, $top, $left + $scale - 1, $top + $scale - 1, $black);
             }
+        }
+    }
+    $logoPath = __DIR__ . '/qr-side-logo.png';
+    if (is_file($logoPath)) {
+        $logoImage = imagecreatefrompng($logoPath);
+        if ($logoImage !== false) {
+            $logoHeight = 108;
+            $logoWidth = (int) round($logoHeight * imagesx($logoImage) / imagesy($logoImage));
+            $logoX = $contentLeft + $brandWidth + $qrSize - 84;
+            $logoY = $labelHeight + $gap + ($quiet * $scale) - 1;
+            imagecopyresampled($image, $logoImage, $logoX, $logoY, 0, 0, $logoWidth, $logoHeight, imagesx($logoImage), imagesy($logoImage));
+            imagedestroy($logoImage);
         }
     }
     ob_start();
